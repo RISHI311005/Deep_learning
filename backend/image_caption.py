@@ -12,14 +12,13 @@ load_dotenv()
 
 class ImageCaptioner:
     def __init__(self):
-        # Prefer environment variable, but fall back to the provided key if missing
+        # Require API key from environment
         self.api_key = os.getenv("GOOGLE_API_KEY")
         if not self.api_key:
-            # Fallback provided by the user
-            self.api_key = "AIzaSyBC94cbGc0z8FI8LJ9nuK1gYV6BOqjhKJQ"
-            print("⚠️ GOOGLE_API_KEY not found in environment variables. Using provided fallback API key.")
-        else:
-            print("📸 Google Gemini Vision API initialized")
+            raise RuntimeError(
+                "GOOGLE_API_KEY is not set. Add it to backend/.env or your environment variables."
+            )
+        print("📸 Google Gemini Vision API initialized")
     
     async def generate_caption(self, image_path: str) -> str:
         """Generate caption for the given image using Google Gemini Vision API"""

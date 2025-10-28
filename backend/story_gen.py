@@ -11,13 +11,13 @@ load_dotenv()
 
 class StoryGenerator:
     def __init__(self):
-        # Load API key
+        # Load API key (required)
         self.api_key = os.getenv("GOOGLE_API_KEY")
         if not self.api_key:
-            self.api_key = "AIzaSyBC94cbGc0z8FI8LJ9nuK1gYV6BOqjhKJQ"  # fallback key
-            print("⚠️ GOOGLE_API_KEY not found. Using fallback API key.")
-        else:
-            print("📚 Gemini API initialized for story enhancement")
+            raise RuntimeError(
+                "GOOGLE_API_KEY is not set. Add it to backend/.env or your environment variables."
+            )
+        print("📚 Gemini API initialized for story enhancement")
 
         # Initialize BLIP model for base story generation (lightweight version)
         print("\n🤖 Loading BLIP pretrained model for image-to-story...")

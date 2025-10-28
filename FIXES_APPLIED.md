@@ -159,12 +159,12 @@ Response: {"error": {"code": 400, "message": "API key not valid"}}
 
 ## API Key Configuration
 
-The API key is stored in `.env` file:
+The API key must be stored in `backend/.env` (not committed) or in your environment variables:
 ```
-GOOGLE_API_KEY=AIzaSyBC94cbGc0z8FI8LJ9nuK1gYV6BOqjhKJQ
+GOOGLE_API_KEY=your_google_api_key_here
 ```
 
-Fallback key is hardcoded in `story_gen.py` if `.env` is missing.
+Note: No fallback API keys are used in code. If the key is missing, the backend will refuse to start with a clear error.
 
 ## Next Steps
 

@@ -68,6 +68,12 @@ backend/videos/
 logs/
 backend/logs/
 
+# Local env and dev scripts
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/test_*.py
+
 # Local test scripts (avoid accidental commits with keys)
 backend/test_*.py
 backend/video_generation.py
