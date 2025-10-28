@@ -49,6 +49,19 @@ Option B (manual):
 
 Backend runs at http://localhost:8000
 
+### Configuration (.env)
+
+Create a `backend/.env` file by copying the example and adding your key:
+
+1) Copy the template: `backend/.env.example` → `backend/.env`
+2) Set your Google Gemini API key:
+
+```
+GOOGLE_API_KEY=your_google_api_key_here
+```
+
+Note: `.env` is git-ignored and never pushed.
+
 ### Frontend Setup
 
 Option A (Windows, simple):
