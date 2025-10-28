@@ -60,3 +60,10 @@ ENV/
 backend/models/
 *.bin
 *.safetensors
+
+# Generated videos (excluded from repo)
+backend/videos/
+
+# Local logs directories
+logs/
+backend/logs/

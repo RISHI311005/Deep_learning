@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException
+﻿from fastapi import FastAPI, UploadFile, File, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -21,10 +21,15 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# CORS middleware
+# CORS middleware - allow all localhost origins for development
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -49,6 +54,7 @@ tts = TextToSpeech()
 class StoryRequest(BaseModel):
     caption: str
     language: str = "en"
+    age_category: str = "5-12"
 
 class TranslateRequest(BaseModel):
     text: str
@@ -121,11 +127,68 @@ async def convert_speech_to_text(audio: UploadFile = File(...)):
 async def generate_story(request: StoryRequest):
     """Generate story from caption using AI model"""
     try:
-        story = await story_generator.generate_story(request.caption, request.language)
+        story = await story_generator.generate_story(request.caption, request.language, request.age_category)
+        
+        if not story:
+            raise HTTPException(
+                status_code=500, 
+                detail="Story generation failed. The AI model did not return a valid story. Please try again."
+            )
+        
         return {"story": story}
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error generating story: {str(e)}")
+
+@app.post("/story-from-image")
+async def generate_story_from_image_endpoint(
+    image: UploadFile = File(...), 
+    language: str = Form("en"),
+    age_category: str = Form("5-12")
+):
+    """
+    Generate story directly from image using two-stage architecture:
+    Stage 1: BLIP generates base story from image
+    Stage 2: Gemini enhances with cultural context
+    Age categories: 5-12, 13-18, 18+
+    """
+    try:
+        print(f"📥 Received language: {language}, age category: {age_category}")  # Debug log
+        
+        # Validate image file
+        if not image.content_type or not image.content_type.startswith("image/"):
+            raise HTTPException(status_code=400, detail="Only image files are allowed")
+        
+        # Save uploaded image temporarily
+        image_path = f"uploads/{uuid.uuid4()}_{image.filename}"
+        with open(image_path, "wb") as buffer:
+            content = await image.read()
+            buffer.write(content)
+        
+        # Generate story using two-stage architecture (synchronous call)
+        story = story_generator.generate_story_from_image(image_path, language, age_category)
+        
+        # Clean up temporary file
+        if os.path.exists(image_path):
+            os.remove(image_path)
+        
+        if not story:
+            raise HTTPException(
+                status_code=500,
+                detail="Story generation failed. The AI model did not return a valid story. Please try again."
+            )
+        
+        return {"story": story}
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        # Clean up on error
+        if 'image_path' in locals() and os.path.exists(image_path):
+            os.remove(image_path)
+        raise HTTPException(status_code=500, detail=f"Error generating story from image: {str(e)}")
 
 @app.post("/translate")
 async def translate_text(request: TranslateRequest):
@@ -167,7 +230,6 @@ async def health_check():
         }
     }
 
-if __name__ == "__main__":
     import uvicorn
     print("🚀 Starting AI Story Creator Backend...")
     uvicorn.run(app, host="0.0.0.0", port=8000, reload=True)

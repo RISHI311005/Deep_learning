@@ -1,10 +1,11 @@
-import React, { useState, useRef } from 'react';
+﻿import React, { useState, useRef } from 'react';
 import axios from 'axios';
 import { Sparkles, Brain, Mic, Image, Type, Play, Square } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import ImageUploader from '../components/ImageUploader';
 import LanguageSelector from '../components/LanguageSelector';
+import AgeCategorySelector from '../components/AgeCategorySelector';
 import StoryDisplay from '../components/StoryDisplay';
 import AudioPlayer from '../components/AudioPlayer';
 
@@ -23,6 +24,7 @@ const Home: React.FC = () => {
     const [selectedImage, setSelectedImage] = useState<File | null>(null);
     const [textPrompt, setTextPrompt] = useState('');
     const [selectedLanguage, setSelectedLanguage] = useState('en');
+    const [selectedAgeCategory, setSelectedAgeCategory] = useState('5-12');
     const [isGenerating, setIsGenerating] = useState(false);
     const [currentStep, setCurrentStep] = useState('');
     const [storyResult, setStoryResult] = useState<StoryResult | null>(null);
@@ -100,28 +102,45 @@ const Home: React.FC = () => {
 
         try {
             let caption = '';
+            let story = '';
 
             if (activeTab === 'image') {
-                // Step 1: Generate caption from image
-                setCurrentStep('Analyzing image...');
-                const captionFormData = new FormData();
-                captionFormData.append('image', selectedImage!);
+                // Use two-stage architecture: Image → BLIP → Gemini
+                setCurrentStep('Stage 1: BLIP analyzing image and generating base story...');
+                
+                const imageFormData = new FormData();
+                imageFormData.append('image', selectedImage!);
+                imageFormData.append('language', selectedLanguage);
+                imageFormData.append('age_category', selectedAgeCategory);
 
-                const captionResponse = await axios.post(
-                    `${API_BASE_URL}/caption`,
-                    captionFormData,
+                const storyResponse = await axios.post(
+                    `${API_BASE_URL}/story-from-image`,
+                    imageFormData,
                     {
                         headers: { 'Content-Type': 'multipart/form-data' },
                     }
                 );
 
-                caption = captionResponse.data.caption;
-                toast.success('Image analyzed successfully!');
+                story = storyResponse.data.story;
+                caption = "Generated from image"; // Placeholder caption
+                toast.success('Story generated using BLIP + Gemini!');
+                
             } else if (activeTab === 'text') {
                 // Use text prompt directly as caption
                 caption = textPrompt;
                 setCurrentStep('Processing text input...');
                 toast.success('Text input processed!');
+                
+                // Generate story from text caption
+                setCurrentStep('Creating story from text...');
+                const storyResponse = await axios.post(`${API_BASE_URL}/story`, {
+                    caption,
+                    language: selectedLanguage,
+                    age_category: selectedAgeCategory,
+                });
+                story = storyResponse.data.story;
+                toast.success('Story generated!');
+                
             } else if (activeTab === 'voice') {
                 // Step 1: Convert audio to text
                 setCurrentStep('Converting speech to text...');
@@ -138,29 +157,34 @@ const Home: React.FC = () => {
 
                 caption = speechResponse.data.transcription;
                 toast.success('Speech converted to text!');
-            }            // Step 2: Generate story from caption
-            setCurrentStep('Creating story...');
-            const storyResponse = await axios.post(`${API_BASE_URL}/story`, {
-                caption,
-                language: selectedLanguage,
-            });
-
-            let story = storyResponse.data.story;
-            toast.success('Story generated!');
-
-            // Step 3: Translate if needed (non-English)
-            if (selectedLanguage !== 'en') {
-                setCurrentStep('Translating story...');
-                const translateResponse = await axios.post(`${API_BASE_URL}/translate`, {
-                    text: story,
-                    target_language: selectedLanguage,
+                
+                // Generate story from voice caption
+                setCurrentStep('Creating story from speech...');
+                const storyResponse = await axios.post(`${API_BASE_URL}/story`, {
+                    caption,
+                    language: selectedLanguage,
+                    age_category: selectedAgeCategory,
                 });
-                story = translateResponse.data.translated_text;
-                toast.success('Story translated!');
+                story = storyResponse.data.story;
+                toast.success('Story generated!');
             }
+            
+            // Check if story was generated successfully
+            if (!story || story.trim() === '') {
+                throw new Error('Story generation failed. The AI did not return a valid story.');
+            }
+
+            // Skip translation step since story is already in target language
+            // The two-stage process (BLIP → Gemini) or Gemini directly handles language
 
             // Step 4: Generate audio
             setCurrentStep('Generating audio narration...');
+            
+            // Validate story before TTS
+            if (!story || typeof story !== 'string') {
+                throw new Error('Cannot generate audio: Invalid story content');
+            }
+            
             const ttsResponse = await axios.post(`${API_BASE_URL}/tts`, {
                 text: story,
                 language: selectedLanguage,
@@ -177,14 +201,36 @@ const Home: React.FC = () => {
 
         } catch (error: any) {
             console.error('Error generating story:', error);
-            toast.error(
-                error.response?.data?.detail || 'Failed to generate story. Please try again.'
-            );
+            
+            // Handle error message properly
+            let errorMessage = 'Failed to generate story. Please try again.';
+            
+            if (error.response?.data?.detail) {
+                const detail = error.response.data.detail;
+                // If detail is an array of validation errors
+                if (Array.isArray(detail)) {
+                    errorMessage = detail.map((err: any) => err.msg || JSON.stringify(err)).join(', ');
+                } 
+                // If detail is an object
+                else if (typeof detail === 'object') {
+                    errorMessage = detail.msg || JSON.stringify(detail);
+                } 
+                // If detail is a string
+                else {
+                    errorMessage = String(detail);
+                }
+            } else if (error.message) {
+                errorMessage = error.message;
+            }
+            
+            toast.error(errorMessage);
         } finally {
             setIsGenerating(false);
             setCurrentStep('');
         }
     };
+
+
 
     const resetAll = () => {
         setSelectedImage(null);
@@ -336,12 +382,20 @@ const Home: React.FC = () => {
                     </div>
                 </div>
 
-                {/* Language Selector */}
-                <div className="max-w-4xl mx-auto mb-8">
-                    <LanguageSelector
-                        selectedLanguage={selectedLanguage}
-                        onLanguageChange={setSelectedLanguage}
-                    />
+                {/* Language & Age Category Selectors */}
+                <div className="max-w-4xl mx-auto mb-8 space-y-6">
+                    <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-6">
+                        <LanguageSelector
+                            selectedLanguage={selectedLanguage}
+                            onLanguageChange={setSelectedLanguage}
+                        />
+                    </div>
+                    <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-6">
+                        <AgeCategorySelector
+                            selectedCategory={selectedAgeCategory}
+                            onChange={setSelectedAgeCategory}
+                        />
+                    </div>
                 </div>
 
                 {/* Generate Button */}
@@ -378,12 +432,15 @@ const Home: React.FC = () => {
                 {/* Story Result */}
                 {storyResult && (
                     <div className="max-w-4xl mx-auto space-y-6">
+                        {/* Story Text */}
                         <StoryDisplay
                             story={storyResult.story}
                             caption={storyResult.caption}
                             language={selectedLanguage}
                             isLoading={isGenerating}
                         />
+
+                        {/* Audio Player */}
                         <AudioPlayer
                             audioUrl={storyResult.audio_url}
                             isLoading={isGenerating}
