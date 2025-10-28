@@ -1,14 +1,15 @@
 # AI Story Creator
 
-A full-stack AI-powered application that generates captivating stories with audio narration from uploaded images, supporting multiple Indian languages.
+A full-stack AI application that turns images, text, or voice into short, captivating stories with optional audio narration, supporting multiple Indian languages.
 
 ## 🎯 Features
 
-- **Image to Story**: Upload any image and get an AI-generated story
-- **Multi-language Support**: Generate stories in Hindi, Tamil, Telugu, Malayalam, Bengali, and more
-- **Audio Narration**: Listen to your stories with AI-generated voice narration
-- **Modern UI**: Beautiful, responsive interface with glassmorphism design
-- **Real-time Processing**: See the AI working through each step
+- Image → Story (BLIP + Gemini pipeline)
+- Text → Story (direct prompt)
+- Voice → Story (speech-to-text placeholder → story)
+- Multi-language output: English + Indian languages (Hindi, Tamil, Telugu, Malayalam, Bengali, etc.)
+- Audio narration via TTS (MP3)
+- Modern responsive UI with progress feedback
 
 ## 🛠️ Tech Stack
 
@@ -20,57 +21,47 @@ A full-stack AI-powered application that generates captivating stories with audi
 - **React Hot Toast** for notifications
 
 ### Backend
-- **FastAPI** for high-performance API
-- **BLIP** for image captioning
-- **Falcon-1B** for story generation
-- **Google Translate** for multi-language support
-- **Google TTS** for audio generation
-- **PyTorch** with DirectML for AMD GPU support
+- FastAPI (Python)
+- BLIP (Salesforce/blip-image-captioning-large) for image understanding
+- Google Gemini 1.5 Flash for story generation and enhancement
+- Translator service (googletrans) for optional translation
+- Google TTS (gTTS) for audio narration
+- PyTorch for model execution
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Python 3.8+ 
-- Node.js 16+
-- 16GB RAM (recommended)
+- Python 3.10+ 
+- Node.js 18+
+- 16GB RAM recommended for first-time model downloads
 
 ### Backend Setup
 
-1. **Navigate to backend directory**
-   ```bash
-   cd backend
-   ```
+Option A (Windows, simple):
 
-2. **Install Python dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
+1) Double-click `start-backend.bat`
 
-3. **Start the FastAPI server**
-   ```bash
-   uvicorn main:app --reload
-   ```
-   
-   The backend will be available at `http://localhost:8000`
+Option B (manual):
+
+1) Open a terminal in `backend/`
+2) Install deps: `pip install -r requirements.txt`
+3) Run: `python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000`
+
+Backend runs at http://localhost:8000
 
 ### Frontend Setup
 
-1. **Navigate to frontend directory**
-   ```bash
-   cd frontend
-   ```
+Option A (Windows, simple):
 
-2. **Install Node.js dependencies**
-   ```bash
-   npm install
-   ```
+1) Double-click `start-frontend.bat`
 
-3. **Start the development server**
-   ```bash
-   npm run dev
-   ```
-   
-   The frontend will be available at `http://localhost:5173`
+Option B (manual):
+
+1) Open a terminal in `frontend/`
+2) `npm install`
+3) `npm run dev`
+
+Frontend runs at http://localhost:5173
 
 ## 🎮 How to Use
 
@@ -81,60 +72,33 @@ A full-stack AI-powered application that generates captivating stories with audi
 
 ## 🧠 AI Pipeline
 
-1. **Image Analysis**: BLIP model analyzes the uploaded image and generates a descriptive caption
-2. **Story Generation**: Falcon-1B creates an engaging story based on the image caption
-3. **Translation**: Google Translate converts the story to the selected language (if not English)
-4. **Audio Generation**: Google TTS creates an audio narration of the final story
+1) Image → BLIP caption/summary (base context)
+2) Gemini 1.5 Flash → enriched story (target language + age tone)
+3) Optional translator → fallback/extra languages
+4) TTS (gTTS) → MP3 narration
 
-## 📁 Project Structure
+See `ARCHITECTURE.md` and `FEATURES_AND_TECH.md` for full details.
 
-```
-ai-story-creator/
-├── frontend/                 # React + TypeScript frontend
-│   ├── src/
-│   │   ├── components/      # Reusable UI components
-│   │   │   ├── ImageUploader.tsx
-│   │   │   ├── LanguageSelector.tsx
-│   │   │   ├── StoryDisplay.tsx
-│   │   │   └── AudioPlayer.tsx
-│   │   ├── pages/
-│   │   │   └── Home.tsx     # Main application page
-│   │   ├── App.tsx
-│   │   └── main.tsx
-│   ├── package.json
-│   └── tailwind.config.js
-└── backend/                 # Python FastAPI backend
-    ├── main.py             # FastAPI application
-    ├── image_caption.py    # BLIP image captioning
-    ├── story_gen.py        # Falcon story generation
-    ├── translate.py        # Google Translate integration
-    ├── tts.py             # Google TTS integration
-    ├── requirements.txt
-    └── models/            # Cached AI models
-```
+## ⚡ Performance Notes
 
-## ⚡ Performance Optimization
-
-- **Model Caching**: AI models are cached locally to avoid reloading
-- **AMD GPU Support**: Uses torch-directml for AMD Radeon graphics acceleration
-- **Async Processing**: All AI operations run asynchronously for better performance
-- **Fallback Systems**: Template-based fallbacks ensure the app works even if models fail
+- Local model caching (first run downloads are slower)
+- Async FastAPI endpoints for responsiveness
+- Graceful fallbacks and clear error messages in UI
 
 ## 🌐 API Endpoints
 
-- `POST /caption` - Generate image caption
-- `POST /story` - Generate story from caption  
-- `POST /translate` - Translate text to target language
-- `POST /tts` - Generate audio from text
-- `GET /health` - Check system status
+- POST `/caption` - Caption an image (BLIP)
+- POST `/story` - Story from text caption
+- POST `/story-from-image` - Story directly from image (BLIP → Gemini)
+- POST `/translate` - Translate text
+- POST `/tts` - Generate MP3
+- GET `/health` - Basic health + models loaded
 
 ## 🎨 UI Features
 
-- **Glassmorphism Design**: Modern, translucent card-based interface
-- **Responsive Layout**: Works perfectly on desktop and mobile
-- **Real-time Progress**: Visual feedback for each processing step
-- **Download Options**: Save both story text and audio files
-- **Copy to Clipboard**: Easy sharing of generated stories
+- Glassmorphism-inspired cards, animations, and progress feedback
+- Image/Text/Voice tabs with validation
+- Story display and audio player with download
 
 ## 🔧 Troubleshooting
 
@@ -144,13 +108,13 @@ ai-story-creator/
 2. **Slow generation**: First run downloads models, subsequent runs are faster
 3. **Audio not playing**: Check if the backend is running on port 8000
 
-### AMD GPU Optimization
+### Notes
 
-If you have an AMD GPU, the app will automatically use DirectML for acceleration. Make sure you have the latest AMD drivers installed.
+- Speech-to-text in the UI is a placeholder; replace with your STT provider if needed.
 
 ## 📱 Mobile Support
 
-The application is fully responsive and works on mobile devices, though image upload and processing work best on desktop/laptop devices.
+Responsive layout. Image processing and file selection are easier on desktop.
 
 ## 🤝 Contributing
 

@@ -13,7 +13,4 @@ torch>=2.0.0
 transformers>=4.35.0
 accelerate>=0.24.0
 sentencepiece>=0.1.99
-# Video generation dependencies
-diffusers>=0.25.0
-imageio>=2.31.0
-imageio-ffmpeg>=0.4.9
+# (Video generation dependencies removed)

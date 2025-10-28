@@ -67,3 +67,8 @@ backend/videos/
 # Local logs directories
 logs/
 backend/logs/
+
+# Local test scripts (avoid accidental commits with keys)
+backend/test_*.py
+backend/video_generation.py
+frontend/src/components/StoryAnimation.tsx
